@@ -282,7 +282,10 @@ class LaptopModeLayout extends StatelessWidget {
       final padding = MediaQueryData.fromView(View.of(context)).padding;
       final top = max(0.0, mode.splitTop.value - padding.top);
       final gap = max(0.0, mode.splitBottom.value - mode.splitTop.value);
+      // Stretch: the remote page's body has no width of its own and would
+      // collapse to zero width, hiding the image.
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(height: top, child: ClipRect(child: screen)),
           SizedBox(height: gap),
