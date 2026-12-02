@@ -4,6 +4,8 @@ import AVFoundation
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
+  private var duoFoldBridge: DuoFoldBridge?
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -29,6 +31,9 @@ import AVFoundation
       launchOptions[.url] = launchURL
     }
     _ = super.application(UIApplication.shared, didFinishLaunchingWithOptions: launchOptions)
+    if let flutterViewController = window?.rootViewController as? FlutterViewController {
+      duoFoldBridge = DuoFoldBridge(viewController: flutterViewController)
+    }
   }
     
   public func dummyMethodToEnforceBundling() {
