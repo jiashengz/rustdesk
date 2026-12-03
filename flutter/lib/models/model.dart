@@ -2263,6 +2263,8 @@ class CanvasModel with ChangeNotifier {
   // remote id
   String id = '';
   late final SessionID sessionId;
+  // mobile: window height below the canvas taken by the iPhone Duo laptop deck
+  double laptopDeckInset = 0;
   // scroll offset x percent
   double _scrollX = 0.0;
   // scroll offset y percent
@@ -2360,7 +2362,8 @@ class CanvasModel with ChangeNotifier {
       h = h -
           mediaData.viewInsets.bottom -
           (parent.target?.cursorModel.keyHelpToolsRectToAdjustCanvas?.bottom ??
-              0);
+              0) -
+          laptopDeckInset;
       // Orientation-specific handling:
       //  - Portrait: additionally subtract top padding (e.g. status bar / notch)
       //  - Landscape: does not subtract mediaData.padding.top/bottom (home indicator auto-hides)
