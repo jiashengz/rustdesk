@@ -64,7 +64,10 @@ class _LaptopDeckState extends State<LaptopDeck> {
             const SizedBox(height: _kGap),
             Expanded(
               child: Center(
-                child: FractionallySizedBox(widthFactor: 0.5, child: trackpad),
+                // Not full width: a thumb resting at the edge would turn
+                // one-finger moves and clicks into two-finger scrolls and
+                // right-clicks.
+                child: FractionallySizedBox(widthFactor: 0.75, child: trackpad),
               ),
             ),
           ]);

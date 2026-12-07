@@ -157,10 +157,7 @@ class _TrackpadState extends State<Trackpad> {
     } else {
       key = d.dy < 0 ? 'VK_UP' : 'VK_DOWN';
     }
-    final old = input.ctrl;
-    input.ctrl = true;
-    input.inputKey(key);
-    input.ctrl = old;
+    sendPhysicalArrow(ffi, key, const [MacModifier.control]);
   }
 
   @override
