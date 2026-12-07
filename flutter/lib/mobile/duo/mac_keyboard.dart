@@ -4,8 +4,10 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../consts.dart';
 import '../../models/input_model.dart';
 import '../../models/model.dart';
+import '../../models/platform_model.dart';
 
 enum MacModifier { shift, control, option, command, fn }
 
@@ -257,6 +259,54 @@ const _arrowDown =
 const _arrowRight =
     _Key(1, label: '▶', vk: 'VK_RIGHT', fnVk: 'VK_END', repeat: true);
 
+const _physicalModifiers = {
+  MacModifier.shift: PhysicalKeyboardKey.shiftLeft,
+  MacModifier.control: PhysicalKeyboardKey.controlLeft,
+  MacModifier.option: PhysicalKeyboardKey.altLeft,
+  MacModifier.command: PhysicalKeyboardKey.metaLeft,
+};
+
+const _physicalArrows = {
+  'VK_LEFT': PhysicalKeyboardKey.arrowLeft,
+  'VK_RIGHT': PhysicalKeyboardKey.arrowRight,
+  'VK_UP': PhysicalKeyboardKey.arrowUp,
+  'VK_DOWN': PhysicalKeyboardKey.arrowDown,
+};
+
+/// Sends the arrow key [vk] with [mods] as physical key presses, like a Mac
+/// keyboard. ⌃ plus an arrow (Mission Control, Spaces) only works this way:
+/// the Mac's RustDesk sends `inputKey` arrows without the fn flag that macOS
+/// expects on them, so those shortcuts never match.
+Future<void> sendPhysicalArrow(
+    FFI ffi, String vk, Iterable<MacModifier> mods) async {
+  final arrow = _physicalArrows[vk];
+  if (arrow == null || !ffi.inputModel.keyboardPerm) return;
+  final sessionId = ffi.sessionId;
+  // Physical keys only go out as such in map mode. On iOS the mode is used for
+  // nothing else but a hardware keyboard, which the stock app also maps.
+  if (await bind.sessionGetKeyboardMode(sessionId: sessionId) != kKeyMapMode) {
+    await bind.sessionSetKeyboardMode(sessionId: sessionId, value: kKeyMapMode);
+  }
+  final keys = [
+    for (final m in mods)
+      if (_physicalModifiers[m] != null) _physicalModifiers[m]!,
+    arrow,
+  ];
+  Future<void> send(PhysicalKeyboardKey key, bool down) =>
+      bind.sessionHandleFlutterKeyEvent(
+          sessionId: sessionId,
+          character: '',
+          usbHid: key.usbHidUsage & 0xFFFF,
+          lockModes: 0,
+          downOrUp: down);
+  for (final key in keys) {
+    await send(key, true);
+  }
+  for (final key in keys.reversed) {
+    await send(key, false);
+  }
+}
+
 const _kRowUnits = 14.5;
 const _kFnRowHeight = 0.62;
 const _kKeyColor = Color(0xFF2C2C2E);
@@ -283,13 +333,22 @@ class MacKeyboard extends StatelessWidget {
   static double idealHeight(double width) =>
       width / _kRowUnits * (_rows.length - 1 + _kFnRowHeight);
 
-  void _type(_Key key) {
+  void _type(_Key key, {bool repeat = false}) {
     final input = ffi.inputModel;
     if (!input.keyboardInputAllowed) return;
     final char = key.char;
     final String name;
     if (char == null) {
       name = (modifiers.isOn(MacModifier.fn) ? key.fnVk : null) ?? key.vk!;
+      if (modifiers.isOn(MacModifier.control) &&
+          _physicalArrows.containsKey(name)) {
+        // One Space or Mission Control step per press, as on a Mac.
+        if (repeat) return;
+        sendPhysicalArrow(ffi, name,
+            MacModifier.values.where((m) => modifiers.isOn(m)).toList());
+        modifiers.used();
+        return;
+      }
     } else if (modifiers.hotkey) {
       // Shortcuts go out as the unshifted key; the Mac applies the modifiers.
       name = char;
@@ -344,7 +403,7 @@ class MacKeyboard extends StatelessWidget {
             modifiers: modifiers,
             onDown: () => _down(k),
             onUp: (cancelled) => _up(k, cancelled: cancelled),
-            onRepeat: () => _type(k),
+            onRepeat: () => _type(k, repeat: true),
           );
       final rows = <Widget>[];
       for (var i = 0; i < _rows.length; ++i) {
